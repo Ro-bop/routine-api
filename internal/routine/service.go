@@ -6,7 +6,7 @@ import (
 )
 
 type Service interface {
-	CreateRoutine(ctx context.Context, name, repeat string) (*Routine, error)
+	CreateRoutine(ctx context.Context, name, repeat string, tasks []Task) (*Routine, error)
 
 	GetRoutines(ctx context.Context) ([]*Routine, error)
 }
@@ -21,7 +21,7 @@ func NewService(repo Repository) Service {
 	}
 }
 
-func (s *service) CreateRoutine(ctx context.Context, name, repeat string) (*Routine, error) {
+func (s *service) CreateRoutine(ctx context.Context, name, repeat string, tasks []Task) (*Routine, error) {
 	name = strings.TrimSpace(name)
 
 	if name == "" {
@@ -32,9 +32,20 @@ func (s *service) CreateRoutine(ctx context.Context, name, repeat string) (*Rout
 		return nil, ErrInvalidRepeat
 	}
 
+	if len(tasks) == 0 {
+		return nil, ErrNoTasks
+	}
+
+	for k := range tasks {
+		if err := validateTask(&tasks[k]); err != nil {
+			return nil, err
+		}
+	}
+
 	routine := &Routine{
 		Name:   name,
 		Repeat: repeat,
+		Tasks:  tasks,
 	}
 
 	if err := s.repo.Create(ctx, routine); err != nil {
@@ -42,6 +53,20 @@ func (s *service) CreateRoutine(ctx context.Context, name, repeat string) (*Rout
 	}
 
 	return routine, nil
+}
+
+func validateTask(task *Task) error {
+	task.Title = strings.TrimSpace(task.Title)
+
+	if task.Title == "" {
+		return ErrInvalidTaskTitle
+	}
+
+	if task.Damage <= 0 {
+		return ErrInvalidTaskDamage
+	}
+
+	return nil
 }
 
 func (s *service) GetRoutines(ctx context.Context) ([]*Routine, error) {

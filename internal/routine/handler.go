@@ -2,13 +2,13 @@ package routine
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 )
 
 type CreateRoutineRequest struct {
 	Name   string `json:"name"`
 	Repeat string `json:"repeat"`
+	Tasks  []Task `json:"tasks"`
 }
 
 type Handler struct {
@@ -33,14 +33,10 @@ func (h *Handler) createRoutine(w http.ResponseWriter, r *http.Request) {
 		r.Context(),
 		req.Name,
 		req.Repeat,
+		req.Tasks,
 	)
 	if err != nil {
-		if errors.Is(err, ErrInvalidName) || errors.Is(err, ErrInvalidRepeat) {
-			http.Error(w, "bad request", http.StatusBadRequest)
-			return
-		}
-
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		check400or500(err, w)
 		return
 	}
 
